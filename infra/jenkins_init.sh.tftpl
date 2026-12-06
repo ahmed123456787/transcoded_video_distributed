@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euxo pipefail
+dnf install -y docker git
+systemctl enable --now docker
+
+git clone --depth 1 -b aws-deploy https://github.com/ahmed123456787/transcoded_video_distributed /opt/app
+docker build -t jenkins-local /opt/app/jenkins
+
+docker run -d --name jenkins --restart always -p 8080:8080 \
+  --group-add "$(getent group docker | cut -d: -f3)" \
+  -e JENKINS_ADMIN_PASSWORD='${jenkins_password}' \
+  -v jenkins_home:/var/jenkins_home \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  jenkins-local

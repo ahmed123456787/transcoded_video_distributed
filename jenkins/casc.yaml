@@ -1,0 +1,32 @@
+jenkins:
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: ${JENKINS_ADMIN_PASSWORD}
+  authorizationStrategy: loggedInUsersCanDoAnything
+
+jobs:
+  - script: |
+      pipelineJob('transcoder') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('https://github.com/ahmed123456787/transcoded_video_distributed.git') }
+                branch('*/aws-deploy')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+        properties {
+          pipelineTriggers {
+            triggers {
+              pollSCM { scmpoll_spec('H/5 * * * *') }
+            }
+          }
+        }
+      }

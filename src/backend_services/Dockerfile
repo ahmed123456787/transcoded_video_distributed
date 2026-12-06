@@ -1,15 +1,14 @@
-FROM python:3.11-alpine
+# Debian slim: every dependency (aiokafka included) has a prebuilt wheel, no compiler needed
+FROM python:3.11-slim
 
 WORKDIR /app
 
+# own layer: stays cached when requirements change
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
-
-RUN apk add --no-cache --virtual .build-deps build-base python3-dev linux-headers zlib-dev && \
-    apk add --no-cache ffmpeg libsm libxext && \
-    pip install --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    apk del .build-deps
-
+RUN pip install --no-cache-dir --timeout 120 --retries 10 -r requirements.txt
 
 # same layout compose mounts: code in /app/src
 COPY src/backend_services /app/src
