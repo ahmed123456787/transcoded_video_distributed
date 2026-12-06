@@ -29,6 +29,7 @@ FFMPEG_ARGS = [
     "-maxrate", "3000k",
     "-bufsize", "6000k",
     "-profile:v", "baseline",
+    "-pix_fmt", "yuv420p",  # baseline only supports 4:2:0; 4:4:4 inputs (screen recordings) would fail
     "-level", "3.1",
     "-c:a", "copy",
     "-f", "mpegts",

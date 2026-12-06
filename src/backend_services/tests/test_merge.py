@@ -34,3 +34,9 @@ def test_merge_joins_chunks_in_order_into_mp4(monkeypatch):
         input=mp4, capture_output=True, check=True,
     ).stdout.decode()
     assert "mp4" in probe and float(probe.strip().split(",")[-1]) == pytest.approx(3, abs=0.5)
+
+
+def test_transcode_accepts_444_input():
+    # testsrc encodes as yuv444p, which the baseline profile can't take without -pix_fmt yuv420p
+    out = asyncio.run(wrok.transcode_chunk(make_ts_chunk(1)))
+    assert out
