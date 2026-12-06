@@ -7,7 +7,12 @@ data "aws_ami" "al2023" {
   }
 }
 
-# t3.small (2 GB): smallest size that fits Kafka (heap capped at 512 MB) + Redis
+resource "random_password" "db" {
+  length  = 24
+  special = false
+}
+
+# t3.small (2 GB): smallest size that fits Kafka (heap capped at 512 MB) + Redis + Postgres
 resource "aws_instance" "data" {
   ami                         = data.aws_ami.al2023.id
   instance_type               = "t3.small"
@@ -16,7 +21,7 @@ resource "aws_instance" "data" {
   vpc_security_group_ids      = [aws_security_group.data.id]
   iam_instance_profile        = "LabInstanceProfile"
   key_name                    = "vockey"
-  user_data                   = file("${path.module}/data_ec2_init.sh")
+  user_data                   = templatefile("${path.module}/data_ec2_init.sh.tftpl", { db_password = random_password.db.result })
   user_data_replace_on_change = true
 
   root_block_device {

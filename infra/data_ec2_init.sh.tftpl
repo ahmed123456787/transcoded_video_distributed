@@ -6,6 +6,12 @@ systemctl enable --now docker
 docker run -d --name redis --restart always --network host \
   redis:7.4-alpine redis-server --protected-mode no
 
+docker run -d --name postgres --restart always --network host \
+  -e POSTGRES_USER=transcoder -e POSTGRES_DB=transcoder \
+  -e POSTGRES_PASSWORD='${db_password}' \
+  -v /var/lib/pgdata:/var/lib/postgresql/data \
+  postgres:17-alpine
+
 docker run -d --name kafka --restart always --network host \
   -e KAFKA_NODE_ID=1 \
   -e KAFKA_PROCESS_ROLES=broker,controller \

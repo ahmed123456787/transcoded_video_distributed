@@ -8,7 +8,7 @@ resource "aws_vpc" "main" {
 
 resource "aws_internet_gateway" "main" { vpc_id = aws_vpc.main.id }
 
-# EKS nodes, load balancer and the data EC2 live here; public IPs instead of a NAT gateway (~$32/month saved)
+# EKS nodes and the data EC2 live here; public IPs instead of a NAT gateway (~$32/month saved)
 resource "aws_subnet" "public" {
   count                   = 2
   vpc_id                  = aws_vpc.main.id
@@ -20,15 +20,6 @@ resource "aws_subnet" "public" {
     "kubernetes.io/role/elb"           = "1"
     "kubernetes.io/cluster/transcoder" = "shared"
   }
-}
-
-# RDS only (a DB subnet group needs 2 AZs); no internet route
-resource "aws_subnet" "private" {
-  count             = 2
-  vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.${count.index + 11}.0/24"
-  availability_zone = local.azs[count.index]
-  tags              = { Name = "transcoder-private-${local.azs[count.index]}" }
 }
 
 resource "aws_route_table" "public" {
@@ -43,14 +34,6 @@ resource "aws_route_table_association" "public" {
   count          = 2
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
-}
-
-resource "aws_route_table" "private" { vpc_id = aws_vpc.main.id }
-
-resource "aws_route_table_association" "private" {
-  count          = 2
-  subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private.id
 }
 
 # free: S3 traffic from the nodes stays on the AWS network
@@ -75,7 +58,7 @@ resource "aws_security_group" "data" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "data" {
-  for_each                     = { kafka = 9092, redis = 6379 }
+  for_each                     = { kafka = 9092, redis = 6379, postgres = 5432 }
   security_group_id            = aws_security_group.data.id
   referenced_security_group_id = local.eks_nodes_sg
   ip_protocol                  = "tcp"
@@ -92,15 +75,11 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
   to_port           = 22
 }
 
-resource "aws_security_group" "rds" {
-  name   = "transcoder-rds"
-  vpc_id = aws_vpc.main.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "rds" {
-  security_group_id            = aws_security_group.rds.id
-  referenced_security_group_id = local.eks_nodes_sg
-  ip_protocol                  = "tcp"
-  from_port                    = 5432
-  to_port                      = 5432
+# no load balancer: the frontend is a NodePort reached at http://<node public IP>:30080
+resource "aws_vpc_security_group_ingress_rule" "app_nodeport" {
+  security_group_id = local.eks_nodes_sg
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 30080
+  to_port           = 30080
 }

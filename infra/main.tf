@@ -16,7 +16,7 @@ data "aws_caller_identity" "me" {}
 
 variable "node_capacity_type" {
   description = "ON_DEMAND, or SPOT (~70% cheaper, nodes can be reclaimed; Kafka redelivers lost chunks)"
-  default     = "ON_DEMAND"
+  default     = "SPOT"
 }
 
 variable "ssh_cidr" {

@@ -5,6 +5,6 @@ output "ecr_frontend" { value = aws_ecr_repository.app["transcoder-frontend"].re
 output "data_ec2_private_ip" { value = aws_instance.data.private_ip }
 
 output "database_url" {
-  value     = "postgresql+psycopg2://${aws_db_instance.main.username}:${random_password.db.result}@${aws_db_instance.main.address}:5432/${aws_db_instance.main.db_name}"
+  value     = "postgresql+psycopg2://transcoder:${random_password.db.result}@${aws_instance.data.private_ip}:5432/transcoder"
   sensitive = true
 }
