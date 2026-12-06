@@ -5,3 +5,8 @@ __pycache__/
 *.pyd
 *.so
 .Python
+# terraform (state holds the DB password)
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
