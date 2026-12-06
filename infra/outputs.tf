@@ -1,5 +1,5 @@
 output "cluster_name" { value = aws_eks_cluster.main.name }
-output "bucket" { value = aws_s3_bucket.videos.bucket }
+output "bucket" { value = local.bucket }
 output "ecr_backend" { value = aws_ecr_repository.app["transcoder-backend"].repository_url }
 output "ecr_frontend" { value = aws_ecr_repository.app["transcoder-frontend"].repository_url }
 output "data_ec2_private_ip" { value = aws_instance.data.private_ip }

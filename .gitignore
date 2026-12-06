@@ -10,3 +10,6 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 tfplan
+
+# lab keys for kind
+k8s/local/aws.env

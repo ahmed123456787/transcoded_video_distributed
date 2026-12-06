@@ -31,23 +31,6 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
 
-  minio:
-    image: minio/minio:latest
-    container_name: minio
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-      MINIO_SERVER_URL: http://localhost:9000
-      MINIO_BROWSER_REDIRECT_URL: http://localhost:9001
-    volumes:
-      - minio_data:/data
-    networks:
-      - app-net
-
   webapp:
     build:
       context: .
@@ -62,7 +45,6 @@ services:
     command: uvicorn api_transcoder.main:app --host 0.0.0.0 --port 8000 --reload
     depends_on:
       - kafka
-      - minio
     networks:
       - app-net
     volumes:
@@ -103,7 +85,6 @@ services:
     command: python -m worker.wrok
     depends_on:
       - kafka
-      - minio
       - redis
     networks:
       - app-net
@@ -118,7 +99,6 @@ services:
 
 volumes:
   kafka_data:
-  minio_data:
   redis_data:
   worker_temp:
   worker_merge:

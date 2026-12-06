@@ -1,0 +1,22 @@
+# EKS: Kafka/Redis/Postgres on the data EC2 (10.0.1.10), storage in S3 via the node's LabRole.
+# app-secret (DATABASE_URL) is created once after terraform apply, see infra outputs.
+resources:
+  - ../base
+
+images:
+  - name: transcoder-backend
+    newName: 768823543869.dkr.ecr.us-east-1.amazonaws.com/transcoder-backend
+    newTag: latest # the pipeline replaces this with the git SHA
+  - name: transcoder-frontend
+    newName: 768823543869.dkr.ecr.us-east-1.amazonaws.com/transcoder-frontend
+    newTag: latest
+
+configMapGenerator:
+  - name: app-config
+    literals:
+      - MINIO_ENDPOINT=https://s3.us-east-1.amazonaws.com
+      - MINIO_EXTERNAL_ENDPOINT=https://s3.us-east-1.amazonaws.com
+      - MINIO_BUCKET=transcoder-videos-768823543869
+      - AWS_REGION=us-east-1
+      - KAFKA_BROKER=10.0.1.10:9092
+      - REDIS_HOST=10.0.1.10

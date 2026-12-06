@@ -1,0 +1,26 @@
+# kind only: stand-ins for the data EC2 (Kafka, Redis, Postgres); storage is the real S3 bucket
+resources:
+  - ../base
+  - data.yaml
+
+images:
+  - { name: transcoder-backend, newTag: local }
+  - { name: transcoder-frontend, newTag: local }
+
+configMapGenerator:
+  - name: app-config
+    literals:
+      - MINIO_ENDPOINT=https://s3.us-east-1.amazonaws.com
+      - MINIO_EXTERNAL_ENDPOINT=https://s3.us-east-1.amazonaws.com
+      - MINIO_BUCKET=transcoder-videos-768823543869
+      - AWS_REGION=us-east-1
+      - KAFKA_BROKER=kafka:9092
+      - REDIS_HOST=redis
+
+# aws.env (git-ignored) holds the lab keys; regenerate it each lab session with ./aws-env.sh
+secretGenerator:
+  - name: app-secret
+    envs:
+      - aws.env
+    literals:
+      - DATABASE_URL=postgresql+psycopg2://transcoder:transcoder@postgres:5432/transcoder
