@@ -1,4 +1,5 @@
 from minio import Minio
+from minio.credentials import ChainedProvider, EnvAWSProvider, IamAwsProvider
 from datetime import timedelta
 from api_transcoder.config.base_config import settings
 from logging import getLogger
@@ -9,12 +10,17 @@ logger = getLogger(__name__)
 class MinioClient:
     def __init__(self):
         # 1. Internal Client 
+        if settings.MINIO_ACCESS_KEY:
+            auth = dict(access_key=settings.MINIO_ACCESS_KEY, secret_key=settings.MINIO_SECRET_KEY)
+        else:
+            auth = dict(credentials=ChainedProvider([EnvAWSProvider(), IamAwsProvider()]))
+
         internal_host = settings.MINIO_ENDPOINT.replace("http://", "").replace("https://", "")
         self.internal_client = Minio(
             internal_host,
-            access_key=settings.MINIO_ACCESS_KEY,
-            secret_key=settings.MINIO_SECRET_KEY,
-            secure=settings.MINIO_ENDPOINT.startswith("https")
+            secure=settings.MINIO_ENDPOINT.startswith("https"),
+            region=settings.AWS_REGION,
+            **auth,
         )
 
         # 2. Signer Client 
@@ -26,10 +32,9 @@ class MinioClient:
         
         self.signer_client = Minio(
             parsed_external.netloc, 
-            access_key=settings.MINIO_ACCESS_KEY,
-            secret_key=settings.MINIO_SECRET_KEY,
             secure=parsed_external.scheme == "https",
-            region="us-east-1"  
+            region=settings.AWS_REGION,
+            **auth,
         )
 
         self.bucket_name = settings.MINIO_BUCKET

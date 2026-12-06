@@ -1,8 +1,9 @@
+import os
 import redis
 
 
 class RedisClient:
-    def __init__(self, host='redis_video', port=6379, db=0):
+    def __init__(self, host=os.getenv('REDIS_HOST', 'redis_video'), port=6379, db=0):
         self.client = redis.Redis(host=host, port=port, db=db)
 
     async def set_total_chunks(self, job_id: str, total_chunks: int):

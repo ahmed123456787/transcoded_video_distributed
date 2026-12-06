@@ -11,7 +11,8 @@ import axios from "axios";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
-const API_BASE = "http://localhost:8000/api";
+// same origin: nginx (prod) or the vite proxy (dev) forwards /api to the backend
+const API_BASE = "/api";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

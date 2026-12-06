@@ -51,6 +51,11 @@ app.add_exception_handler(Exception, general_exception_handler)
 app.include_router(upload_controller, prefix="/api")
 
 
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
 
 
 

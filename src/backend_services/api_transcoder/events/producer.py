@@ -3,10 +3,11 @@ from typing import Any, List, Optional
 from uuid import UUID
 import json
 from common.message_types import ChunkTranscodingMessage
+from api_transcoder.config.base_config import settings
 
 
 class KafkaProducer:
-    def __init__(self,bootstrap_servers: str = "kafka:9093",topic: str = None, 
+    def __init__(self,bootstrap_servers: str = settings.KAFKA_BROKER,topic: str = None, 
                 key_serializer = None,value_serializer = None,**producer_kwargs):
 
         self.bootstrap_servers = bootstrap_servers

@@ -8,6 +8,7 @@ from api_transcoder.exceptions.exceptions import UnsupportedFileTypeError
 from api_transcoder.services.video_service import video_service
 from api_transcoder.services.minio_service import MinioService
 from api_transcoder.storage.path_generator import generate_raw_object_name
+from api_transcoder.config.base_config import settings
 
 
 class UploadService:
@@ -27,7 +28,7 @@ class UploadService:
         video_obj = VideoCreateSchema(
             id=uuid4(),
             original_filename=filename,
-            s3_bucket="videos",
+            s3_bucket=settings.MINIO_BUCKET,
             presigned_url=object_name,
             status=VideoStatus.WAITING_UPLOAD.value
         )

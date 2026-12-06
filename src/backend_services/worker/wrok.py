@@ -1,18 +1,20 @@
 import asyncio
 import json
 import io
+import tempfile
+from pathlib import Path
 from logging import getLogger
 
 from worker.consumer import ChunkTranscodingConsumer
 from common.message_types import ChunkTranscodingMessage
 from api_transcoder.storage.minio_client import MinioClient
 from common.redis_client import redis_client
-from minio import Minio
+from api_transcoder.config.base_config import settings
 
 
 logger = getLogger(__name__)
 
-KAFKA_BOOTSTRAP_SERVERS = "kafka:9093"
+KAFKA_BOOTSTRAP_SERVERS = settings.KAFKA_BROKER
 KAFKA_TOPIC = "video-chunks"
 KAFKA_GROUP_ID = "chunk-transcoding-group"
 
@@ -33,7 +35,7 @@ FFMPEG_ARGS = [
     "pipe:1",
 ]
 
-BUCKET_NAME = "videos"
+BUCKET_NAME = settings.MINIO_BUCKET
 
 
 async def download_from_minio(minio_client, bucket, key):
@@ -91,31 +93,24 @@ async def transcode_chunk(input_data):
         raise
 
 
-async def merge_chunks(job_id, output_format="mp4"):
-    """Merge all transcoded chunks into final output."""
-    import subprocess
-    
-    chunk_pattern = f"transcoded/{job_id}/chunk_*.ts"
-    output_file = f"final_{job_id}.{output_format}"
-    
-    # Use ffmpeg concat protocol to merge
-    cmd = [
-        "ffmpeg",
-        "-i", f"concat:transcoded/{job_id}/chunk_*.ts",
-        "-c", "copy",
-        "-f", output_format,
-        output_file
-    ]
-    
-    result = subprocess.run(cmd, capture_output=True)
-    if result.returncode == 0:
-        logger.info(f"✓ Successfully merged chunks into {output_file}")
-        return output_file
-    else:
-        logger.error(f"Merge failed: {result.stderr.decode()}")
-        return None
-    
+async def merge_chunks(minio_client, job_id, total_chunks):
+    """Download the transcoded chunks in order, join them and remux to mp4 bytes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        joined = Path(tmp) / "joined.ts"
+        with open(joined, "wb") as f:
+            for i in range(total_chunks):
+                # MPEG-TS segments can be concatenated byte for byte
+                f.write(await download_from_minio(minio_client, BUCKET_NAME, f"transcoded/{job_id}/chunk_{i:03}.ts"))
 
+        output = Path(tmp) / "final.mp4"
+        ffmpeg = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-y", "-i", str(joined), "-c", "copy", "-movflags", "+faststart", str(output),
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        )
+        _, stderr = await ffmpeg.communicate()
+        if ffmpeg.returncode != 0:
+            raise RuntimeError(f"Merge failed for job {job_id}: {stderr.decode(errors='replace')[-2000:]}")
+        return output.read_bytes()
 
 
 async def process_message(msg: dict):
@@ -145,21 +140,14 @@ async def process_message(msg: dict):
         logger.info(f"✓ Successfully transcoded {output_key} ({len(output_data)} bytes)")
         
         # Update progress
-        await redis_client.increment_completed_chunks(chunk_msg.job_id)
+        completed = await redis_client.increment_completed_chunks(chunk_msg.job_id)
+        total = int(redis_client.client.hget(f"job:{chunk_msg.job_id}", "total_chunks") or 0)
 
-        #merge if completed
-        is_complete = await redis_client.is_job_complete(chunk_msg.job_id)
-        if is_complete:
-            output_file = await asyncio.get_event_loop().run_in_executor(
-                None, 
-                lambda: asyncio.run(merge_chunks(chunk_msg.job_id))
-            )
-            
-            # Read the file and upload
-            with open(output_file, 'rb') as f:
-                file_data = f.read()
-            
-            await upload_to_minio(minio, BUCKET_NAME, f"transcoded/{chunk_msg.job_id}/final_output.mp4", file_data)
+        # only the worker that finishes the last chunk merges, so a job is merged once
+        if total and completed == total:
+            final_data = await merge_chunks(minio, chunk_msg.job_id, total)
+            await upload_to_minio(minio, BUCKET_NAME, f"transcoded/{chunk_msg.job_id}/final_output.mp4", final_data)
+            await redis_client.mark_job_complete(chunk_msg.job_id)
             logger.info(f"✓ Final output uploaded for job {chunk_msg.job_id}")
     except Exception as e:
         logger.error(f"Error processing chunk {chunk_msg.chunk_index}: {e}", exc_info=True)

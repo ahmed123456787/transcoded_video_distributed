@@ -69,6 +69,18 @@ services:
       - ./src/backend_services:/app/src
     working_dir: /app/src
 
+  frontend:
+    build:
+      context: src/frontend
+    ports:
+      - "8080:80"
+    environment:
+      - API_URL=http://webapp:8000
+    depends_on:
+      - webapp
+    networks:
+      - app-net
+
   redis:
     container_name: redis_video
     image: redis:7.4-alpine
