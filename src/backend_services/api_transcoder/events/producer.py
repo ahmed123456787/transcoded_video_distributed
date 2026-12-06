@@ -32,6 +32,13 @@ class KafkaProducer:
             await self.producer.stop()
             self._started = False
 
+    async def __aenter__(self):
+        await self.start()
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.stop()
+
 
     async def send(
         self,
