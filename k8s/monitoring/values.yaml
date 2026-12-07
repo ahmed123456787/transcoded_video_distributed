@@ -1,0 +1,28 @@
+# kube-prometheus-stack, sized for one t3.medium node shared with the app.
+# No persistent disks (EBS bills until deleted): metrics are lost if the pod restarts, fine for a lab.
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }
+  prometheusSpec:
+    retention: 2d
+    resources: { requests: { cpu: 100m, memory: 400Mi }, limits: { memory: 1Gi } }
+    # pick up our PrometheusRule without needing the chart's release label
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+alertmanager:
+  alertmanagerSpec:
+    resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+grafana:
+  admin: { existingSecret: grafana-admin, userKey: admin-user, passwordKey: admin-password }
+  service: { type: NodePort, nodePort: 30300 }
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 384Mi } }
+prometheusOperator:
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+kube-state-metrics:
+  resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+prometheus-node-exporter:
+  resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+# EKS hides the control plane and binds kube-proxy metrics to localhost: scraping them only raises false "down" alerts
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }

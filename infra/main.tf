@@ -1,7 +1,16 @@
 terraform {
   required_providers {
-    aws    = { source = "hashicorp/aws", version = "~> 6.0" }
-    random = { source = "hashicorp/random", version = "~> 3.6" }
+    aws     = { source = "hashicorp/aws", version = "~> 6.0" }
+    random  = { source = "hashicorp/random", version = "~> 3.6" }
+    archive = { source = "hashicorp/archive", version = "~> 2.7" }
+  }
+  # state survives between lab sessions; the bucket is made once by CLI (see storage.tf for why).
+  # use_lockfile = S3-native locking, replaces the deprecated DynamoDB lock table
+  backend "s3" {
+    bucket       = "transcoder-tfstate-768823543869"
+    key          = "transcoder/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
   }
 }
 

@@ -601,3 +601,29 @@ For issues, check:
 2. MinIO browser for uploaded files
 3. Redis for job tracking
 4. Kafka topics for message flow
+
+## Deploy on AWS (Learner Lab)
+
+| Piece | Where |
+|---|---|
+| Infrastructure as code | `infra/` (Terraform, state in S3 `transcoder-tfstate-<account>` with S3 locking) |
+| Cluster | EKS, 1 Spot t3.medium node, app on NodePort 30080 |
+| Kafka + Redis + Postgres | one t3.small EC2 (10.0.1.10) |
+| CI/CD | Jenkins on EC2 (`Jenkinsfile`): test → build → Trivy scan → push to ECR → deploy → auto-rollback if unhealthy |
+| Monitoring | Prometheus + Grafana (`k8s/monitoring/`), Grafana on :30300, Prometheus on :30090 (your IP only) |
+| Incidents | CloudWatch alarm (node CPU > 75%) → SNS → Lambda → DynamoDB `transcoder-incidents` + `s3://<bucket>/incidents/` |
+| Autoscaling | HPA on the worker (1–2 pods) |
+
+**Session start** (paste new credentials into the `lab` profile first):
+```bash
+export AWS_PROFILE=lab; cd infra
+terraform init && terraform apply -var admin_cidr=$(curl -s https://checkip.amazonaws.com)/32
+./post-apply.sh && ./monitoring.sh
+```
+
+**Checks**: `scripts/e2e.sh http://<node-ip>:30080/api` (upload → transcode),
+`kubectl exec deploy/api -- sh -c 'kill 1'` (fires the `TranscoderPodRestarting` alert),
+`$(terraform output -raw alarm_test_command)` (creates an incident row + report),
+`kubectl rollout undo deploy/api` (manual rollback).
+
+**Session end**: `helm -n monitoring uninstall kube-prometheus-stack; terraform destroy -var admin_cidr=x/32`, then `scripts/billable.sh` must list nothing.

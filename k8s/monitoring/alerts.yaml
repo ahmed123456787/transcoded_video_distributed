@@ -1,0 +1,21 @@
+# Tripwires for the app. Test: kubectl exec deploy/api -- sh -c 'kill 1'  -> TranscoderPodRestarting fires within ~1 min
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: transcoder
+  namespace: monitoring
+spec:
+  groups:
+    - name: transcoder
+      rules:
+        - alert: TranscoderPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="default"}[5m]) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ $labels.pod }} restarted in the last 5 minutes"
+        - alert: TranscoderWorkerDown
+          expr: sum(kube_deployment_status_replicas_available{namespace="default", deployment="worker"}) < 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "No transcoding worker is running: uploaded videos are not processed"

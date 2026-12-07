@@ -61,10 +61,10 @@ spec:
             - configMapRef: { name: app-config }
             - secretRef: { name: app-secret }
           resources:
-            requests: { cpu: 500m, memory: 256Mi }
+            requests: { cpu: 400m, memory: 256Mi }
             limits: { cpu: "1", memory: 1Gi }
 ---
-# more workers while FFmpeg is busy; 2 x 500m CPU is what fits next to api/frontend/system pods on one t3.medium
+# more workers while FFmpeg is busy; 2 x 400m CPU is what fits next to api/frontend/monitoring/system pods on one t3.medium
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
