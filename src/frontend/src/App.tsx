@@ -69,14 +69,15 @@ export default function VideoUploader() {
       const { data } = await axios.post(`${API_BASE}/video-signedUrl`, {
         filename: file.name,
       });
-      const { video_id, upload_url } = data;
+      // the API wraps payloads as { success, message, data: {...} }
+      const { video_id, upload_url } = data.data;
 
       // URL is now correct from backend, no need to replace
       console.log("Upload URL:", upload_url);
 
       setStatus("uploading");
 
-      // Step 2: Upload file to MinIO using presigned URL
+      // Step 2: Upload file straight to S3 using the presigned URL
       await axios.put(upload_url, file, {
         headers: { "Content-Type": file.type },
         onUploadProgress: (progressEvent) => {
@@ -95,7 +96,8 @@ export default function VideoUploader() {
     } catch (error) {
       console.error("Upload error:", error);
       setStatus("error");
-      setErrorMessage("Upload failed. Please try again.");
+      const serverMessage = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+      setErrorMessage(serverMessage || "Upload failed. Please try again.");
     }
   };
 
