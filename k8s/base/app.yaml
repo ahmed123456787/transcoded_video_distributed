@@ -44,6 +44,9 @@ metadata:
   name: worker
 spec:
   replicas: 1
+  # replace in place: a surge pod doesn't fit next to busy workers on one node; Kafka redelivers unfinished chunks
+  strategy:
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
   selector:
     matchLabels: { app: worker }
   template:
@@ -61,7 +64,7 @@ spec:
             requests: { cpu: 500m, memory: 256Mi }
             limits: { cpu: "1", memory: 1Gi }
 ---
-# more workers while FFmpeg is busy; max 3 fits one t3.medium (Kafka topic has 4 partitions)
+# more workers while FFmpeg is busy; 2 x 500m CPU is what fits next to api/frontend/system pods on one t3.medium
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -69,7 +72,7 @@ metadata:
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: worker }
   minReplicas: 1
-  maxReplicas: 3
+  maxReplicas: 2
   metrics:
     - type: Resource
       resource:

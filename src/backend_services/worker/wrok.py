@@ -48,13 +48,13 @@ async def download_from_minio(minio_client, bucket, key):
     )
 
 
-async def upload_to_minio(minio_client, bucket, key, data):
+async def upload_to_minio(minio_client, bucket, key, data, content_type="application/octet-stream"):
     """Upload bytes to MinIO."""
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(
         None,
         lambda: minio_client.internal_client.put_object(
-            bucket, key, io.BytesIO(data), length=len(data)
+            bucket, key, io.BytesIO(data), length=len(data), content_type=content_type
         )
     )
 
@@ -147,7 +147,7 @@ async def process_message(msg: dict):
         # only the worker that finishes the last chunk merges, so a job is merged once
         if total and completed == total:
             final_data = await merge_chunks(minio, chunk_msg.job_id, total)
-            await upload_to_minio(minio, BUCKET_NAME, f"transcoded/{chunk_msg.job_id}/final_output.mp4", final_data)
+            await upload_to_minio(minio, BUCKET_NAME, f"transcoded/{chunk_msg.job_id}/final_output.mp4", final_data, "video/mp4")
             await redis_client.mark_job_complete(chunk_msg.job_id)
             logger.info(f"✓ Final output uploaded for job {chunk_msg.job_id}")
     except Exception as e:
