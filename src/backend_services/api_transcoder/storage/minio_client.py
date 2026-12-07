@@ -80,7 +80,7 @@ class MinioClient:
         logger.info(f"Generated External PUT URL: {url}")
         return url
 
-    def generate_presigned_get_url(self, object_name: str, expires: int = 3600) -> str:
+    def generate_presigned_get_url(self, object_name: str, expires: int = 3600, download_name: str = None) -> str:
         """
         Generates a GET URL signed with the external hostname so the hash matches.
         """
@@ -89,6 +89,9 @@ class MinioClient:
             self.bucket_name,
             object_name,
             expires=timedelta(seconds=expires),
+            response_headers=(
+                {"response-content-disposition": f'attachment; filename="{download_name}"'} if download_name else None
+            ),
         )
         logger.info(f"Generated External GET URL: {url}")
         return url

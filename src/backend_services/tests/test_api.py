@@ -20,3 +20,18 @@ def test_rejects_unsupported_file_type():
     with TestClient(app) as c:
         r = c.post("/api/video-signedUrl", json={"filename": "notes.txt"})
     assert r.status_code == 400
+
+
+def test_job_output_processing_then_completed(monkeypatch):
+    from api_transcoder.services.minio_service import minio_service
+
+    job = "6758cf01-6b32-4aed-a2c9-3e62581db274"
+    with TestClient(app) as c:
+        monkeypatch.setattr(minio_service, "file_exists", lambda key: False)
+        assert c.get(f"/api/jobs/{job}/output").json()["data"]["status"] == "processing"
+
+        monkeypatch.setattr(minio_service, "file_exists", lambda key: key == f"transcoded/{job}/final_output.mp4")
+        data = c.get(f"/api/jobs/{job}/output").json()["data"]
+    assert data["status"] == "completed"
+    assert "X-Amz-Signature" in data["url"] and "content-disposition" not in data["url"]
+    assert "response-content-disposition=attachment" in data["download_url"]

@@ -13,3 +13,5 @@ tfplan
 
 # lab keys for kind
 k8s/local/aws.env
+
+.venv/

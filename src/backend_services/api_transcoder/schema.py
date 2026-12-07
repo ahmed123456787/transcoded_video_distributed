@@ -116,5 +116,11 @@ class TranscodeResponse(BaseModel):
     chunks: int
 
 
+class JobOutputResponse(BaseModel):
+    status: str  # "processing" | "completed"
+    url: Optional[str] = None  # play in the browser
+    download_url: Optional[str] = None  # forces a file download
+
+
 class JobDeleteResponse(BaseModel):
     job_id: UUID

@@ -6,8 +6,10 @@ from api_transcoder.schema import (
     TranscodeResponse, 
     JobSchema,
     JobDeleteResponse,
+    JobOutputResponse,
     ApiResponse
 )
+from api_transcoder.services.minio_service import minio_service
 
 from api_transcoder.services.video_service import video_service
 from api_transcoder.database import get_db
@@ -91,4 +93,20 @@ async def list_chunk_jobs(db=Depends(get_db)):
         success=True,
         message="Chunk jobs retrieved successfully",
         data=chunk_jobs
+    )
+
+@router.get("/jobs/{job_id}/output", response_model=ApiResponse[JobOutputResponse])
+async def job_output(job_id: UUID):
+    """The UI polls this until the merged video exists, then shows a player and a download link."""
+    key = f"transcoded/{job_id}/final_output.mp4"
+    if not minio_service.file_exists(key):
+        return ApiResponse(success=True, message="Still transcoding", data=JobOutputResponse(status="processing"))
+    return ApiResponse(
+        success=True,
+        message="Video ready",
+        data=JobOutputResponse(
+            status="completed",
+            url=minio_service.get_presigned_get_url(key),
+            download_url=minio_service.get_presigned_get_url(key, download_name=f"{job_id}.mp4"),
+        ),
     )

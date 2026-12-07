@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Download,
 } from "lucide-react";
 import axios from "axios";
 import { clsx, type ClassValue } from "clsx";
@@ -13,6 +14,19 @@ import { twMerge } from "tailwind-merge";
 
 // same origin: nginx (prod) or the vite proxy (dev) forwards /api to the backend
 const API_BASE = "/api";
+
+type VideoOutput = { url: string; download_url: string };
+
+// polls the API until the merged video is in S3
+async function waitForOutput(jobId: string): Promise<VideoOutput> {
+  // shortcut: a failed job is only noticed by this 20 min timeout; add a job status if that matters
+  for (let i = 0; i < 240; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const { data } = await axios.get(`${API_BASE}/jobs/${jobId}/output`);
+    if (data.data.status === "completed") return data.data;
+  }
+  throw new Error("Transcoding is taking longer than 20 minutes.");
+}
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -23,6 +37,7 @@ type UploadStatus =
   | "getting_url"
   | "uploading"
   | "processing"
+  | "transcoding"
   | "success"
   | "error";
 
@@ -31,6 +46,7 @@ export default function VideoUploader() {
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
+  const [output, setOutput] = useState<VideoOutput | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -90,13 +106,17 @@ export default function VideoUploader() {
       setStatus("processing");
 
       // Step 3: Start transcoding job
-      await axios.post(`${API_BASE}/job-launch?video_id=${video_id}`);
+      const { data: launched } = await axios.post(`${API_BASE}/job-launch?video_id=${video_id}`);
 
+      setStatus("transcoding");
+      setOutput(await waitForOutput(launched.data.job_id));
       setStatus("success");
     } catch (error) {
       console.error("Upload error:", error);
       setStatus("error");
-      const serverMessage = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+      const serverMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message
+        : (error as Error)?.message;
       setErrorMessage(serverMessage || "Upload failed. Please try again.");
     }
   };
@@ -106,6 +126,7 @@ export default function VideoUploader() {
     setStatus("idle");
     setProgress(0);
     setErrorMessage("");
+    setOutput(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -137,7 +158,7 @@ export default function VideoUploader() {
                 Click or drag video
               </h3>
               <p className="text-sm text-gray-400 mt-2">
-                MP4, MOV, MKV (Max 2GB)
+                MP4, MOV, AVI (Max 2GB)
               </p>
             </div>
           )}
@@ -168,13 +189,15 @@ export default function VideoUploader() {
             </div>
           )}
 
-          {(status === "uploading" || status === "processing") && (
+          {(status === "uploading" || status === "processing" || status === "transcoding") && (
             <div className="mb-6">
               <div className="flex justify-between text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
                 <span>
                   {status === "uploading"
-                    ? "Uploading to MinIO..."
-                    : "Starting Job..."}
+                    ? "Uploading to S3..."
+                    : status === "processing"
+                      ? "Starting Job..."
+                      : "Transcoding..."}
                 </span>
                 <span>
                   {status === "uploading" ? `${progress}%` : "Please Wait"}
@@ -184,12 +207,12 @@ export default function VideoUploader() {
                 <div
                   className={cn(
                     "h-full rounded-full transition-all duration-300 ease-out",
-                    status === "processing"
+                    status !== "uploading"
                       ? "w-full bg-indigo-500 animate-pulse"
                       : "bg-blue-600"
                   )}
                   style={{
-                    width: status === "processing" ? "100%" : `${progress}%`,
+                    width: status !== "uploading" ? "100%" : `${progress}%`,
                   }}
                 />
               </div>
@@ -208,10 +231,22 @@ export default function VideoUploader() {
               <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 size={32} />
               </div>
-              <h3 className="text-lg font-bold text-green-800">Job Started!</h3>
-              <p className="text-green-600 text-sm mt-1">
-                Your video is being transcoded.
-              </p>
+              <h3 className="text-lg font-bold text-green-800">Video Ready!</h3>
+              {output && (
+                <>
+                  <video
+                    controls
+                    src={output.url}
+                    className="w-full rounded-lg mt-4 bg-black"
+                  />
+                  <a
+                    href={output.download_url}
+                    className="mt-4 w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Download size={18} /> Download
+                  </a>
+                </>
+              )}
             </div>
           )}
 
