@@ -6,7 +6,7 @@ def probe(source: str) -> dict:
     """Key facts about a video (a local path or a presigned HTTPS URL), read with ffprobe."""
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=format_name,duration,size,bit_rate:stream=codec_type,codec_name,width,height,pix_fmt",
+         "format=format_name,duration,size,bit_rate:stream=codec_type,codec_name,profile,width,height,pix_fmt",
          "-of", "json", source],
         capture_output=True, text=True, timeout=60, check=True,
     ).stdout
@@ -17,6 +17,7 @@ def probe(source: str) -> dict:
     return {
         "container": fmt.get("format_name"),
         "video_codec": video.get("codec_name"),
+        "profile": video.get("profile"),
         "audio_codec": audio.get("codec_name"),
         "width": video.get("width"),
         "height": video.get("height"),

@@ -19,6 +19,7 @@ type MediaInfo = {
   name?: string;
   container?: string;
   video_codec?: string;
+  profile?: string;
   width?: number;
   height?: number;
   pix_fmt?: string;
@@ -37,8 +38,9 @@ const mb = (b?: number) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : "–");
 
 // rows of the before/after table: label + how to show one side
 const ROWS: [string, (m: MediaInfo) => string][] = [
-  ["Format", (m) => (m.container ?? "–").split(",")[0]],
-  ["Video codec", (m) => m.video_codec ?? "–"],
+  // ffprobe names MOV and MP4 the same, so the upload's format comes from its file name
+  ["Format", (m) => (m.name ? (m.name.split(".").pop() ?? "–").toUpperCase() : "MP4")],
+  ["Video codec", (m) => (m.video_codec ? `${m.video_codec}${m.profile ? ` (${m.profile})` : ""}` : "–")],
   ["Resolution", (m) => (m.width ? `${m.width}×${m.height}` : "–")],
   ["Colour format", (m) => m.pix_fmt ?? "–"],
   ["Bitrate", (m) => (m.bit_rate ? `${(m.bit_rate / 1e6).toFixed(1)} Mbps` : "–")],
