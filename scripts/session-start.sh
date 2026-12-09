@@ -32,7 +32,8 @@ if ! wait_node 30; then
   [ -n "$OLD" ] && aws ec2 terminate-instances --instance-ids $OLD >/dev/null
   wait_node 60 || { echo "still no Ready node after 10 more min"; exit 1; }
 fi
-for d in api worker frontend; do kubectl rollout status deploy/$d --timeout=300s >/dev/null; done
+# "available", not "rollout status": a rollout that waited too long for a node is marked as failed even once its pods run
+kubectl wait --for=condition=available deploy/api deploy/worker deploy/frontend --timeout=300s >/dev/null
 
 NODE=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="ExternalIP")].address}')
 echo "App:        http://$NODE:30080"
