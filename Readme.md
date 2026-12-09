@@ -614,7 +614,11 @@ For issues, check:
 | Incidents | CloudWatch alarm (node CPU > 75%) → SNS → Lambda → DynamoDB `transcoder-incidents` + `s3://<bucket>/incidents/` |
 | Autoscaling | HPA on the worker (1–2 pods) |
 
-**Session start** (paste new credentials into the `lab` profile first):
+**Every session**: click Start Lab, paste the new keys into the `lab` profile, then run `scripts/session-start.sh`.
+It restarts nothing from scratch: it opens the firewall for your current IP, replaces the Spot node if it didn't rejoin, and prints the new URLs.
+Between sessions the infrastructure stays (EKS keeps billing ~$0.10/h while the lab is off).
+
+**First build only** (or after a destroy):
 ```bash
 export AWS_PROFILE=lab; cd infra
 terraform init && terraform apply -var admin_cidr=$(curl -s https://checkip.amazonaws.com)/32
@@ -626,4 +630,4 @@ terraform init && terraform apply -var admin_cidr=$(curl -s https://checkip.amaz
 `$(terraform output -raw alarm_test_command)` (creates an incident row + report),
 `kubectl rollout undo deploy/api` (manual rollback).
 
-**Session end**: `helm -n monitoring uninstall kube-prometheus-stack; terraform destroy -var admin_cidr=x/32`, then `scripts/billable.sh` must list nothing.
+**When the project is finished** (or for a long break): `helm -n monitoring uninstall kube-prometheus-stack; terraform destroy -var admin_cidr=x/32`, then `scripts/billable.sh` must list nothing.
