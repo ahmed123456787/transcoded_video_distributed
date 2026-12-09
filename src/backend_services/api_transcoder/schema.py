@@ -120,6 +120,8 @@ class JobOutputResponse(BaseModel):
     status: str  # "processing" | "completed"
     url: Optional[str] = None  # play in the browser
     download_url: Optional[str] = None  # forces a file download
+    original: Optional[dict] = None  # ffprobe facts of the upload, for the before/after table
+    result: Optional[dict] = None  # ffprobe facts of the transcoded MP4
 
 
 class JobDeleteResponse(BaseModel):

@@ -15,7 +15,75 @@ import { twMerge } from "tailwind-merge";
 // same origin: nginx (prod) or the vite proxy (dev) forwards /api to the backend
 const API_BASE = "/api";
 
-type VideoOutput = { url: string; download_url: string };
+type MediaInfo = {
+  name?: string;
+  container?: string;
+  video_codec?: string;
+  width?: number;
+  height?: number;
+  pix_fmt?: string;
+  duration?: number;
+  size?: number;
+  bit_rate?: number;
+};
+type VideoOutput = {
+  url: string;
+  download_url: string;
+  original?: MediaInfo | null;
+  result?: MediaInfo | null;
+};
+
+const mb = (b?: number) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : "–");
+
+// rows of the before/after table: label + how to show one side
+const ROWS: [string, (m: MediaInfo) => string][] = [
+  ["Format", (m) => (m.container ?? "–").split(",")[0]],
+  ["Video codec", (m) => m.video_codec ?? "–"],
+  ["Resolution", (m) => (m.width ? `${m.width}×${m.height}` : "–")],
+  ["Colour format", (m) => m.pix_fmt ?? "–"],
+  ["Bitrate", (m) => (m.bit_rate ? `${(m.bit_rate / 1e6).toFixed(1)} Mbps` : "–")],
+  ["Duration", (m) => (m.duration ? `${m.duration.toFixed(1)} s` : "–")],
+  ["File size", (m) => mb(m.size)],
+];
+
+function Comparison({ before, after }: { before: MediaInfo; after: MediaInfo }) {
+  const saved =
+    before.size && after.size ? Math.round((1 - after.size / before.size) * 100) : null;
+  return (
+    <div className="mt-4 text-left">
+      <h4 className="text-sm font-bold text-gray-800 mb-2">What transcoding changed</h4>
+      <table className="w-full text-xs border border-gray-200 rounded-lg overflow-hidden bg-white">
+        <thead className="bg-gray-100 text-gray-600">
+          <tr>
+            <th className="p-2 text-left"></th>
+            <th className="p-2 text-left">Your upload</th>
+            <th className="p-2 text-left">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map(([label, show]) => {
+            const a = show(before);
+            const b = show(after);
+            return (
+              <tr key={label} className="border-t border-gray-100">
+                <td className="p-2 font-semibold text-gray-600">{label}</td>
+                <td className="p-2 text-gray-800">{a}</td>
+                <td className={cn("p-2", a !== b ? "font-bold text-green-700" : "text-gray-800")}>{b}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {saved !== null && (
+        <p className="mt-2 text-xs text-gray-600">
+          {saved > 0
+            ? `${saved}% smaller, and now plays in every browser (H.264 · MP4 · fast start).`
+            : `${-saved}% larger: the upload was already very compressed; the result is now in a format every browser plays (H.264 · MP4 · fast start).`}
+        </p>
+      )}
+    </div>
+  );
+}
 
 // polls the API until the merged video is in S3
 async function waitForOutput(jobId: string): Promise<VideoOutput> {
@@ -239,6 +307,9 @@ export default function VideoUploader() {
                     src={output.url}
                     className="w-full rounded-lg mt-4 bg-black"
                   />
+                  {output.original && output.result && (
+                    <Comparison before={output.original} after={output.result} />
+                  )}
                   <a
                     href={output.download_url}
                     className="mt-4 w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg flex items-center justify-center gap-2 transition-colors"

@@ -1,3 +1,6 @@
+import asyncio
+from logging import getLogger
+
 from fastapi import APIRouter, Depends, status
 from uuid import UUID
 from api_transcoder.schema import (
@@ -10,6 +13,7 @@ from api_transcoder.schema import (
     ApiResponse
 )
 from api_transcoder.services.minio_service import minio_service
+from api_transcoder.services import media_info
 
 from api_transcoder.services.video_service import video_service
 from api_transcoder.database import get_db
@@ -21,6 +25,7 @@ from api_transcoder.exceptions.exceptions import ResourceNotFoundError
 
 
 router = APIRouter()
+logger = getLogger(__name__)
 
 
 def get_upload_service():
@@ -96,17 +101,30 @@ async def list_chunk_jobs(db=Depends(get_db)):
     )
 
 @router.get("/jobs/{job_id}/output", response_model=ApiResponse[JobOutputResponse])
-async def job_output(job_id: UUID):
-    """The UI polls this until the merged video exists, then shows a player and a download link."""
+async def job_output(job_id: UUID, db=Depends(get_db)):
+    """The UI polls this until the merged video exists, then shows a player, a download link and before/after facts."""
     key = f"transcoded/{job_id}/final_output.mp4"
     if not minio_service.file_exists(key):
         return ApiResponse(success=True, message="Still transcoding", data=JobOutputResponse(status="processing"))
+    url = minio_service.get_presigned_get_url(key)
+    job = job_service.get(db, id=job_id)
+    original = result = None
+    try:
+        # ffprobe reads only the headers over HTTPS, so this stays fast even for big files
+        result = await asyncio.to_thread(media_info.probe, url)
+        if job:
+            original = await asyncio.to_thread(media_info.probe, minio_service.get_presigned_get_url(job.video.presigned_url))
+            original["name"] = job.video.original_filename
+    except Exception:
+        logger.warning("ffprobe failed for job %s; the comparison is skipped", job_id, exc_info=True)
     return ApiResponse(
         success=True,
         message="Video ready",
         data=JobOutputResponse(
             status="completed",
-            url=minio_service.get_presigned_get_url(key),
+            url=url,
             download_url=minio_service.get_presigned_get_url(key, download_name=f"{job_id}.mp4"),
+            original=original,
+            result=result,
         ),
     )
