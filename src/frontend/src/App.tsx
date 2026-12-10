@@ -209,7 +209,7 @@ export default function VideoUploader() {
             Upload Video
           </h2>
           <p className="text-slate-400 text-sm mt-1">
-            Optimized for Netflix-style transcoding.
+            Optimized for Netflix-style transcoding testing
           </p>
         </div>
 

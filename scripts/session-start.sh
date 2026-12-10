@@ -22,14 +22,23 @@ echo "firewall opened for $MY_IP"
 aws eks update-kubeconfig --name "$(terraform output -raw cluster_name)" >/dev/null
 node_ready() { kubectl get nodes --no-headers 2>/dev/null | grep -qw Ready; }
 wait_node() { for _ in $(seq 1 "$1"); do node_ready && return 0; sleep 10; done; return 1; }
+ASG=$(aws eks describe-nodegroup --cluster-name "$(terraform output -raw cluster_name)" --nodegroup-name main \
+  --query 'nodegroup.resources.autoScalingGroups[0].name' --output text)
+node_ids() { aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" \
+  --query 'AutoScalingGroups[0].Instances[].InstanceId' --output text; }
+# marking a node Unhealthy makes the Auto Scaling group replace it now, even when it is already terminated
+replace_nodes() { for id in $(node_ids); do
+  aws autoscaling set-instance-health --instance-id "$id" --health-status Unhealthy --no-should-respect-grace-period; done; }
+
+# the lab ends Spot nodes for good (they can't be stopped); the group only notices after a long delay
+DEAD=$(aws ec2 describe-instances --instance-ids $(node_ids) --query \
+  'Reservations[].Instances[?State.Name==`terminated`||State.Name==`shutting-down`].InstanceId' --output text 2>/dev/null || true)
+[ -n "$DEAD" ] && { echo "Spot node $DEAD was ended by the lab, replacing it"; replace_nodes; }
+
 if ! wait_node 30; then
-  # a Spot node coming back from a stopped lab sometimes never rejoins: terminate it, the node group launches a fresh one
-  ASG=$(aws eks describe-nodegroup --cluster-name "$(terraform output -raw cluster_name)" --nodegroup-name main \
-    --query 'nodegroup.resources.autoScalingGroups[0].name' --output text)
-  OLD=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" \
-    --query 'AutoScalingGroups[0].Instances[].InstanceId' --output text)
-  echo "node not Ready after 5 min, replacing $OLD"
-  [ -n "$OLD" ] && aws ec2 terminate-instances --instance-ids $OLD >/dev/null
+  # a returning node can also be refused when it rejoins (lab policy denies a call it makes at boot)
+  echo "node not Ready after 5 min, replacing $(node_ids)"
+  replace_nodes
   wait_node 60 || { echo "still no Ready node after 10 more min"; exit 1; }
 fi
 # "available", not "rollout status": a rollout that waited too long for a node is marked as failed even once its pods run
