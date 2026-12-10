@@ -1,4 +1,4 @@
-# Serverless incident handling: node CPU > 75% -> CloudWatch alarm -> SNS -> Lambda
+# Serverless incident handling: node CPU > 75% -> CloudWatch alarm -> Lambda (invoked directly)
 # -> one row in DynamoDB (transcoder-incidents) + a JSON report in s3://<bucket>/incidents/
 resource "aws_dynamodb_table" "incidents" {
   name         = "transcoder-incidents"
@@ -9,8 +9,6 @@ resource "aws_dynamodb_table" "incidents" {
     type = "S"
   }
 }
-
-resource "aws_sns_topic" "alarms" { name = "transcoder-alarms" }
 
 data "archive_file" "incident" {
   type        = "zip"
@@ -31,17 +29,11 @@ resource "aws_lambda_function" "incident" {
   }
 }
 
-resource "aws_lambda_permission" "sns" {
+resource "aws_lambda_permission" "alarm" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.incident.function_name
-  principal     = "sns.amazonaws.com"
-  source_arn    = aws_sns_topic.alarms.arn
-}
-
-resource "aws_sns_topic_subscription" "incident" {
-  topic_arn = aws_sns_topic.alarms.arn
-  protocol  = "lambda"
-  endpoint  = aws_lambda_function.incident.arn
+  principal     = "lambda.alarms.cloudwatch.amazonaws.com"
+  source_arn    = aws_cloudwatch_metric_alarm.node_cpu.arn
 }
 
 # the node is a Spot instance that can be replaced, so watch the node group's Auto Scaling group, not an instance id
@@ -55,8 +47,8 @@ resource "aws_cloudwatch_metric_alarm" "node_cpu" {
   evaluation_periods  = 1
   threshold           = 75
   comparison_operator = "GreaterThanThreshold"
-  alarm_actions       = [aws_sns_topic.alarms.arn]
-  ok_actions          = [aws_sns_topic.alarms.arn]
+  alarm_actions       = [aws_lambda_function.incident.arn]
+  ok_actions          = [aws_lambda_function.incident.arn]
 }
 
 output "alarm_test_command" {

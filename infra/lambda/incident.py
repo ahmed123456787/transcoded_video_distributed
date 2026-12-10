@@ -1,4 +1,4 @@
-"""SNS (CloudWatch alarm) -> one incident row in DynamoDB + a JSON report in S3."""
+"""CloudWatch alarm (direct Lambda action) -> one incident row in DynamoDB + a JSON report in S3."""
 import json
 import os
 import uuid
@@ -11,20 +11,20 @@ s3 = boto3.client("s3")
 
 
 def handler(event, context):
-    for record in event["Records"]:
-        alarm = json.loads(record["Sns"]["Message"])
-        incident = {
-            "id": str(uuid.uuid4()),
-            "time": datetime.now(timezone.utc).isoformat(),
-            "alarm": alarm.get("AlarmName", "unknown"),
-            "state": alarm.get("NewStateValue", "unknown"),
-            "reason": alarm.get("NewStateReason", ""),
-        }
-        dynamodb.Table(os.environ["TABLE"]).put_item(Item=incident)
-        s3.put_object(
-            Bucket=os.environ["BUCKET"],
-            Key=f"incidents/{incident['time'][:10]}/{incident['id']}.json",
-            Body=json.dumps({"incident": incident, "alarm": alarm}, indent=2),
-            ContentType="application/json",
-        )
-    return {"incidents": len(event["Records"])}
+    # a CloudWatch alarm action sends one alarm per invocation
+    data = event["alarmData"]
+    incident = {
+        "id": str(uuid.uuid4()),
+        "time": datetime.now(timezone.utc).isoformat(),
+        "alarm": data.get("alarmName", "unknown"),
+        "state": data.get("state", {}).get("value", "unknown"),
+        "reason": data.get("state", {}).get("reason", ""),
+    }
+    dynamodb.Table(os.environ["TABLE"]).put_item(Item=incident)
+    s3.put_object(
+        Bucket=os.environ["BUCKET"],
+        Key=f"incidents/{incident['time'][:10]}/{incident['id']}.json",
+        Body=json.dumps({"incident": incident, "alarm": event}, indent=2),
+        ContentType="application/json",
+    )
+    return {"incident": incident["id"]}

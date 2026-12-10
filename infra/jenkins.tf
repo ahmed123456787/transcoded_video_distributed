@@ -52,6 +52,8 @@ resource "aws_instance" "jenkins" {
   }
 
   tags = { Name = "transcoder-jenkins" }
+  # a newer Amazon Linux image must not replace (and wipe) a running server
+  lifecycle { ignore_changes = [ami] }
 }
 
 output "jenkins_url" { value = "http://${aws_instance.jenkins.public_ip}:8080" }

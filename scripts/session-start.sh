@@ -30,9 +30,9 @@ node_ids() { aws autoscaling describe-auto-scaling-groups --auto-scaling-group-n
 replace_nodes() { for id in $(node_ids); do
   aws autoscaling set-instance-health --instance-id "$id" --health-status Unhealthy --no-should-respect-grace-period; done; }
 
-# the lab ends Spot nodes for good (they can't be stopped); the group only notices after a long delay
+# the lab ends Spot nodes for good (a stopped Spot node never starts again); the group only notices after a long delay
 DEAD=$(aws ec2 describe-instances --instance-ids $(node_ids) --query \
-  'Reservations[].Instances[?State.Name==`terminated`||State.Name==`shutting-down`].InstanceId' --output text 2>/dev/null || true)
+  'Reservations[].Instances[?State.Name!=`running`&&State.Name!=`pending`].InstanceId' --output text 2>/dev/null || true)
 [ -n "$DEAD" ] && { echo "Spot node $DEAD was ended by the lab, replacing it"; replace_nodes; }
 
 if ! wait_node 30; then

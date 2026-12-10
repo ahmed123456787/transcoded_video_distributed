@@ -30,4 +30,6 @@ resource "aws_instance" "data" {
   }
 
   tags = { Name = "transcoder-data" }
+  # a newer Amazon Linux image must not replace (and wipe) a running server
+  lifecycle { ignore_changes = [ami] }
 }

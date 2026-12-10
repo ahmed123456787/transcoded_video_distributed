@@ -611,7 +611,7 @@ For issues, check:
 | Kafka + Redis + Postgres | one t3.small EC2 (10.0.1.10) |
 | CI/CD | Jenkins on EC2 (`Jenkinsfile`): test → build → Trivy scan → push to ECR → deploy → auto-rollback if unhealthy |
 | Monitoring | Prometheus + Grafana (`k8s/monitoring/`), Grafana on :30300, Prometheus on :30090 (your IP only) |
-| Incidents | CloudWatch alarm (node CPU > 75%) → SNS → Lambda → DynamoDB `transcoder-incidents` + `s3://<bucket>/incidents/` |
+| Incidents | CloudWatch alarm (node CPU > 75%) → Lambda → DynamoDB `transcoder-incidents` + `s3://<bucket>/incidents/` |
 | Autoscaling | HPA on the worker (1–2 pods) |
 
 **Every session**: click Start Lab, paste the new keys into the `lab` profile, then run `scripts/session-start.sh`.
